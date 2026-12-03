@@ -156,6 +156,9 @@ export class ClipboardExt extends Clipboard {
         delta = delta.concat(pastedDelta);
         if (this.trimTrailingNewline)
             delta = this.removeTrailingNewline(delta);
+        // #26346: own undo step, so refusing a paste over the limit (history.undo)
+        // won't undo the typing before it too
+        this.quill.history.cutoff();
         this.quill.updateContents(delta, Quill.sources.USER);
         // range.length contributes to delta.length()
         this.quill.setSelection(
