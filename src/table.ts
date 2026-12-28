@@ -6,10 +6,13 @@ import { type Range } from 'quill/core/selection';
 import { SHORTKEY } from 'quill/modules/keyboard';
 import Table from 'quill/modules/table';
 import { TableCell, TableContainer, TableRow, tableId } from 'quill/formats/table';
+import ColWidth from './custom-blots/col-width';
+import type TableBlot from './custom-blots/table';
 import type { ClipboardExt } from './clipboard-matchers';
 import { getDirection, isCellRanges, selectNative } from './selection';
 import { snapToTables, type ShiftedAnchor, type TableSpan } from './table-snap';
 import { parseLines, parseTable, toClipboard, type Grid } from './table-clipboard';
+import { DEFAULT_WIDTH } from './table-widths';
 
 /** Emitted with the cell range (null if none) after it changed. */
 const CELL_RANGE_CHANGE = 'cell-range-change';
@@ -479,6 +482,8 @@ export class TableExt extends Table {
     }
 
     private handleMouseDown(e: MouseEvent): void {
+        if (e.defaultPrevented) return; // On a column's border
+
         this.lastFocus = null;
         this.shifted = null;
         this.isAllSelected = false;
@@ -898,7 +903,7 @@ export class TableExt extends Table {
      * Makes a user's change on the blots, and returns it as a delta.
      * updateContents looks every op up from the start of the document: seconds for a few hundred rows.
      */
-    private change(edit: () => Delta): void {
+    change(edit: () => Delta): void {
         const { editor, scroll } = this.quill;
         editor.applyDelta = () => {
             scroll.update();
@@ -939,6 +944,7 @@ export class TableExt extends Table {
             const { scroll } = this.quill;
             const rows: TableRow[] = table.rows();
             const alignments = getCells(rows[0]).map((cell) => cell.formats().align);
+            const widths = (table as TableBlot).columnWidths;
             const columnCount = Math.max(alignments.length, right + 1);
             const delta = new Delta().retain(this.spanOf(table).start);
             for (let i = 0; i < Math.max(rows.length, bottom + 1); i++) {
@@ -965,10 +971,13 @@ export class TableExt extends Table {
                         delta.retain(1);
                     } else {
                         const align = rows[i] == null ? alignments[j] : null;
+                        const formats = {
+                            ...(align && { align }),
+                            ...(widths && { [ColWidth.attrName]: widths[j] ?? DEFAULT_WIDTH }),
+                        };
                         row.appendChild(cell);
-                        if (align)
-                            cell.format('align', align);
-                        delta.insert('\n', { table: id, ...(align && { align }) });
+                        Object.keys(formats).forEach((name) => cell.format(name, formats[name]));
+                        delta.insert('\n', { table: id, ...formats });
                     }
                 }
             }

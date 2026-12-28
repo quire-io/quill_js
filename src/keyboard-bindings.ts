@@ -5,7 +5,7 @@ import { type TableRow } from 'quill/formats/table';
 import BindingObject from 'quill/modules/keyboard';
 import Keyboard, { type Context } from 'quill/modules/keyboard';
 import { getQuireService } from './service/quire';
-import { SoftBreak } from './custom-blots';
+import { ColWidth, SoftBreak } from './custom-blots';
 import { SyntaxAlias } from './syntax';
 import type { EmbedSelection } from './embed-selection';
 import type { TableExt } from './table';
@@ -31,6 +31,10 @@ export class KeyboardExt extends Keyboard {
             return;
         }
         
+        // A line that was a cell might still have it
+        if (!context.format.table)
+            delete context.format[ColWidth.attrName];
+
         const lineFormats = Object.keys(context.format).reduce(
             (formats: Record<string, unknown>, format) => {
                 if (
@@ -525,7 +529,7 @@ export const bindings = {
                         // module.deleteRow();
                         const delta = new Delta()
                             .retain(this.quill.getIndex(row))
-                            .retain(1, {'table': null})
+                            .retain(1, {'table': null, [ColWidth.attrName]: null})
                             .delete(row.children.length - 1);
                         this.quill.updateContents(delta, Quill.sources.USER);
 

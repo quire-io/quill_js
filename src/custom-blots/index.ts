@@ -3,6 +3,7 @@ import EmbedLinkBlot from './embed-link';
 import ColorClass from './color';
 import ChartBlot from './chart';
 import CodeBlot from './code';
+import ColWidth from './col-width';
 import DividerBlot from './divider';
 import EmailBlot from './email';
 import FormulaBlot from './formula';
@@ -19,6 +20,7 @@ import BlockquoteBlot from './blockquote';
 import NestedBlockquoteBlot from './nested-blockquote';
 import SoftBreak from './linebreak';
 import SkillBlot from './skill';
+import TableBlot from './table';
 
 export {
     AutolinkBlot,
@@ -26,6 +28,7 @@ export {
     ChartBlot,
     ColorClass,
     CodeBlot,
+    ColWidth,
     DividerBlot,
     EmailBlot,
     FormulaBlot,
@@ -42,4 +45,5 @@ export {
     NestedBlockquoteBlot,
     SoftBreak,
     SkillBlot,
+    TableBlot,
 };
