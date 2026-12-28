@@ -12,6 +12,10 @@ import 'highlight.js/styles/atom-one-dark.css';
 import '../quill-quire.css';
 import { QuillCursorsExt } from './cursors';
 import './selection';
+import { ColumnResize } from './column-resize';
+import { EmbedSelection } from './embed-selection';
+import { InputExt } from './input';
+import { TableExt } from './table';
 
 // BlockBlot.tagName = 'div';
 // Quill.register(BlockBlot);
@@ -59,6 +63,8 @@ Quill.register({
     'formats/skill': c.SkillBlot,
     'formats/color': c.ColorClass,
     'formats/size': c.SizeClass,
+    'formats/col-width': c.ColWidth,
+    'formats/table-container': c.TableBlot,
 
     'themes/quire': QuireTheme,
 
@@ -66,6 +72,10 @@ Quill.register({
     'modules/keyboard': KeyboardExt,
     'modules/syntax': SyntaxExt,
     'modules/cursors': QuillCursorsExt,
+    'modules/column-resize': ColumnResize,
+    'modules/embed-selection': EmbedSelection,
+    'modules/input': InputExt,
+    'modules/table': TableExt,
 }, true);
 
 const CORE_FORMATS = ['block', 'break', 'cursor', 'inline', 'scroll', 'text'];
@@ -107,6 +117,7 @@ const QUIRE_FORMATS = [
     c.NestedBlockquoteBlot.blotName,
     c.SoftBreak.blotName,
     c.LoadingImage.blotName, // Uploading image placeholder
+    c.ColWidth.attrName,
 ];
 
 export function createQuill(
@@ -122,6 +133,8 @@ export function createQuill(
             toolbar: 'toolbar' in modules ? modules.toolbar : false,
             uploader: 'uploader' in modules ? modules.uploader : false,
             table: 'table' in modules ? modules.table : true,
+            'column-resize': true,
+            'embed-selection': true,
             syntax: 'syntax' in modules ? modules.syntax : { hljs },
             keyboard: 'keyboard' in modules ? modules.keyboard : { bindings },
             clipboard: 'clipboard' in modules ? modules.clipboard : {},

@@ -5,6 +5,8 @@ import CodeBlock from 'quill/formats/code';
 import Clipboard from 'quill/modules/clipboard';
 import { getQuireService } from './service/quire';
 import { overload, convertHTML } from "./service/editor";
+import { restoreStyles } from './table-clipboard';
+import type { TableExt } from './table';
 
 const debug = logger('quill:clipboard');
 
@@ -12,14 +14,27 @@ const debug = logger('quill:clipboard');
 export class ClipboardExt extends Clipboard {
     private trimTrailingNewline: boolean = false;
 
+    /** Whether the next paste replaces a table just deleted, as one undo step. */
+    joinsUndo = false;
+
     constructor(quill: Quill, options: Record<string, any>) {
         super(quill, options);
         this.trimTrailingNewline = options['trimTrailingNewline'] ?? false;
     }
 
+    private get table() {
+        return this.quill.getModule('table') as TableExt | undefined;
+    }
+
+    onCaptureCopy(e: ClipboardEvent, isCut = false) {
+        if (e.defaultPrevented || this.table?.handleCopy(e, isCut)) return;
+        super.onCaptureCopy(e, isCut);
+    }
+
     onCapturePaste(e: ClipboardEvent) {
         if (e.defaultPrevented || !this.quill.isEnabled()) return;
 
+        this.joinsUndo = false;
         // #25653: text + pictures on the clipboard (e.g. from Word: HTML whose
         // <img> srcs point at local files, plus the pictures as file items).
         // Hand the files to the service first, so convertHTML swaps each such
@@ -27,19 +42,27 @@ export class ClipboardExt extends Clipboard {
         // pastes with a broken image and the files upload after the text.
         const html = e.clipboardData?.getData('text/html');
         const files = Array.from(e.clipboardData?.files || []);
+        let singleImage = false, stashed = false;
         if (html && files.length > 0) {
             const body = new DOMParser().parseFromString(html, 'text/html').body;
-            const singleImage = body.childElementCount === 1
+            singleImage = body.childElementCount === 1
                 && body.firstElementChild?.tagName === 'IMG'; // super handles it
-            if (!singleImage && body.querySelector('img')
-                    && getQuireService(this.quill.root).stashPastedFiles?.(files)) {
-                e.preventDefault();
-                const range = this.quill.getSelection(true);
-                if (range != null)
-                    this.onPaste(range, { html,
-                        text: e.clipboardData?.getData('text/plain') });
-                return;
-            }
+            stashed = !singleImage && body.querySelector('img') != null
+                && !!getQuireService(this.quill.root).stashPastedFiles?.(files);
+        }
+        if (!singleImage && this.table?.handlePaste(e)) {
+            if (!stashed) // Else the host's own listener has to drop the stashed ones
+                e.stopImmediatePropagation(); // Not as files or tasks either
+            return;
+        }
+
+        if (stashed) {
+            e.preventDefault();
+            const range = this.quill.getSelection(true);
+            if (range != null)
+                this.onPaste(range, { html,
+                    text: e.clipboardData?.getData('text/plain') });
+            return;
         }
         super.onCapturePaste(e);
     }
@@ -57,7 +80,11 @@ export class ClipboardExt extends Clipboard {
     }
 
     _getText(index: number, length: number): string {
-        return this.quill.getContents(index, length)
+        return this.toText(this.quill.getContents(index, length));
+    }
+
+    toText(delta: Delta): string {
+        return delta
         .filter((op) => typeof op.insert === 'string')
         .map((op) => {
             const link = op.attributes?.link;
@@ -158,7 +185,11 @@ export class ClipboardExt extends Clipboard {
             delta = this.removeTrailingNewline(delta);
         // #26346: own undo step, so refusing a paste over the limit (history.undo)
         // won't undo the typing before it too
-        this.quill.history.cutoff();
+        if (this.joinsUndo)
+            this.quill.history.lastRecorded = Date.now(); // However long the conversion took
+        else
+            this.quill.history.cutoff();
+        this.joinsUndo = false;
         this.quill.updateContents(delta, Quill.sources.USER);
         // range.length contributes to delta.length()
         this.quill.setSelection(
@@ -220,7 +251,7 @@ export class ClipboardExt extends Clipboard {
         const service = getQuireService(this.quill.root);
         const result = service.convertHTML(container.innerHTML, formats, html);
         if (result != null) {
-            return new Delta(JSON.parse(result));
+            return restoreStyles(this.quill, new Delta(JSON.parse(result)), container);
         }
         return super.convertHTML(html);
     }
