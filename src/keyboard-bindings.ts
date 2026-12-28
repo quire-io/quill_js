@@ -7,6 +7,7 @@ import Keyboard, { type Context } from 'quill/modules/keyboard';
 import { getQuireService } from './service/quire';
 import { SoftBreak } from './custom-blots';
 import { SyntaxAlias } from './syntax';
+import type { EmbedSelection } from './embed-selection';
 import type { TableExt } from './table';
 
 export class KeyboardExt extends Keyboard {
@@ -406,6 +407,11 @@ export const bindings = {
             return true;
         }
     },
+    // zkoss/boeneo#20801: select the table, image or file first, then the next press deletes it
+    'backspace after element': makeSelectElementHandler(false),
+    'delete before element': makeSelectElementHandler(true),
+    'backspace element': makeDeleteElementHandler('Backspace'),
+    'delete element': makeDeleteElementHandler('Delete'),
     'merge soft break': {
         key: 'Backspace',
         handler(range: Range, context: Context) {
@@ -655,6 +661,38 @@ export const bindings = {
         },
     },
 };
+
+function makeSelectElementHandler(forward: boolean) {
+    return {
+        key: forward ? 'Delete' : 'Backspace',
+        altKey: null,
+        ctrlKey: null,
+        metaKey: null,
+        shiftKey: null,
+        collapsed: true,
+        ...(forward ? { suffix: /^$/ } : { offset: 0 }),
+        handler(range: Range, { empty, event }: Context) {
+            // An empty line above the element is deleted, as before, unless the key is held
+            if (forward && empty && !event.repeat) return true;
+
+            const table = this.quill.getModule('table') as TableExt | undefined;
+            const embed = this.quill.getModule('embed-selection') as EmbedSelection;
+            return !table?.selectNext(range.index, forward) && !embed.selectNext(range.index, forward);
+        },
+    };
+}
+
+function makeDeleteElementHandler(key: string) {
+    return {
+        key,
+        collapsed: false,
+        handler(range: Range, { event }: Context) {
+            const embed = this.quill.getModule('embed-selection') as EmbedSelection;
+            // The key held selects the element, but only a new press deletes it
+            return event.repeat ? !embed.isSelected(range) : !embed.deleteSelected(range);
+        },
+    };
+}
 
 function makeTableArrowHandler(up: boolean): BindingObject {
     //copy from

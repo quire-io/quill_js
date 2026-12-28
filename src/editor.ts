@@ -12,6 +12,7 @@ import 'highlight.js/styles/atom-one-dark.css';
 import '../quill-quire.css';
 import { QuillCursorsExt } from './cursors';
 import './selection';
+import { EmbedSelection } from './embed-selection';
 import { InputExt } from './input';
 import { TableExt } from './table';
 
@@ -68,6 +69,7 @@ Quill.register({
     'modules/keyboard': KeyboardExt,
     'modules/syntax': SyntaxExt,
     'modules/cursors': QuillCursorsExt,
+    'modules/embed-selection': EmbedSelection,
     'modules/input': InputExt,
     'modules/table': TableExt,
 }, true);
@@ -126,6 +128,7 @@ export function createQuill(
             toolbar: 'toolbar' in modules ? modules.toolbar : false,
             uploader: 'uploader' in modules ? modules.uploader : false,
             table: 'table' in modules ? modules.table : true,
+            'embed-selection': true,
             syntax: 'syntax' in modules ? modules.syntax : { hljs },
             keyboard: 'keyboard' in modules ? modules.keyboard : { bindings },
             clipboard: 'clipboard' in modules ? modules.clipboard : {},

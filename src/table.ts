@@ -279,6 +279,20 @@ export class TableExt extends Table {
     }
 
     /**
+     * Selects the table right before the caret, or right after if forward.
+     * Returns false if there is none.
+     */
+    selectNext(index: number, forward: boolean): boolean {
+        const next = index + (forward ? 1 : -1);
+        if (next < 0 || this.cellAt(index) != null || this.cellAt(next) == null)
+            return false;
+
+        this.lastFocus = null;
+        this.select(index, next);
+        return true;
+    }
+
+    /**
      * Selects the table as a whole if the document has nothing else, since the range
      * is the same as of all its cells. Returns false otherwise.
      */
