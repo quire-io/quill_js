@@ -12,6 +12,8 @@ import 'highlight.js/styles/atom-one-dark.css';
 import '../quill-quire.css';
 import { QuillCursorsExt } from './cursors';
 import './selection';
+import { InputExt } from './input';
+import { TableExt } from './table';
 
 // BlockBlot.tagName = 'div';
 // Quill.register(BlockBlot);
@@ -66,6 +68,8 @@ Quill.register({
     'modules/keyboard': KeyboardExt,
     'modules/syntax': SyntaxExt,
     'modules/cursors': QuillCursorsExt,
+    'modules/input': InputExt,
+    'modules/table': TableExt,
 }, true);
 
 const CORE_FORMATS = ['block', 'break', 'cursor', 'inline', 'scroll', 'text'];

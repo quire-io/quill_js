@@ -7,10 +7,19 @@ import Keyboard, { type Context } from 'quill/modules/keyboard';
 import { getQuireService } from './service/quire';
 import { SoftBreak } from './custom-blots';
 import { SyntaxAlias } from './syntax';
+import type { TableExt } from './table';
 
 export class KeyboardExt extends Keyboard {
     constructor(quill: Quill, options: any) {
         super(quill, options);
+    }
+
+    listen() {
+        // First, so a cell range is handled before the bindings
+        this.quill.root.addEventListener('keydown', (e) => {
+            (this.quill.getModule('table') as TableExt | undefined)?.handleKeydown(e);
+        });
+        super.listen();
     }
 
     handleEnter(range: Range, context: Context) {
@@ -463,11 +472,8 @@ export const bindings = {
         }
         if (nextCell) {
             const offset = nextCell.offset(this.quill.scroll);
-            const len = nextCell.length();
-            if (len == 1) {//move cursot if cell empty
-                this.quill.setSelection(offset, Quill.sources.USER);
-            } else //#23944: select next cell
-                this.quill.setSelection(offset, len, Quill.sources.USER);
+            //#23944: select next cell, not its line break: replacing it would shift the row
+            this.quill.setSelection(offset, nextCell.length() - 1, Quill.sources.USER);
         } else {
             const offset = cell.offset(this.quill.scroll);
             if (event.shiftKey) {
@@ -592,7 +598,7 @@ export const bindings = {
             const [tdIndex, tdLength] = [quill.getIndex(line), line.length() - 1];
             // Already selected the whole range, let it continue selecting all document
             if (range.index == tdIndex && range.length == tdLength) 
-                return true;
+                return !(quill.getModule('table') as TableExt | undefined)?.selectAll(tdIndex);
 
             quill.setSelection(tdIndex, tdLength, Quill.sources.USER);
             return false;

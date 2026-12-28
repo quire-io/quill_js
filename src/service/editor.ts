@@ -1,6 +1,7 @@
 import { Blot, ParentBlot, TextBlot } from 'parchment';
 import { escapeText } from 'quill/blots/text';
 import { type Range } from 'quill/core';
+import type { TableCell } from 'quill/formats/table';
 
 // https://github.com/slab/quill/blob/522fd7ee0682498516df7389bacb6f7eb6e92b77/packages/quill/src/core/editor.ts#L363
 export function convertHTML(
@@ -80,12 +81,19 @@ export function convertHTML(
 
           return parts.join('');
         }
+        if (blotName === 'table-container') {
+            return toTable(parts.join(''));
+        }
+        if (blotName === 'table') {
+            const cell = _withoutMarks(blot.domNode as Element);
+            const { align } = (blot as TableCell).formats();
+            if (align)
+                cell.setAttribute('align', align); // The host's converter reads no class
+            return cell.outerHTML.replace('></', () => `>${parts.join('')}</`);
+        }
+
         const { outerHTML, innerHTML } = blot.domNode as Element;
         let [start, end] = outerHTML.split(`>${innerHTML}<`);
-        // TODO cleanup
-        if (start === '<table') {
-            return `<table style="border: 1px solid #000;">${parts.join('')}<${end}`;
-        }
 
         if (blotName === 'line') {
           start = '';
@@ -111,6 +119,20 @@ export function convertHTML(
     
     return blot.domNode instanceof Element ? 
       blot.domNode.outerHTML.replaceAll(GUARD_TEXT, '') : '';
+}
+
+export function toTable(html: string): string {
+    return `<table style="border: 1px solid #000;">${html}</table>`;
+}
+
+// Returns the empty cell, without the classes showing the selection
+function _withoutMarks(cell: Element): Element {
+    const copy = cell.cloneNode() as Element;
+    copy.className = Array.from(copy.classList)
+        .filter((name) => !/^ql-(cell-|highlight$)/.test(name)).join(' ');
+    if (!copy.className)
+        copy.removeAttribute('class');
+    return copy;
 }
 
 //#21569: Fixed copy invalid characters issue
